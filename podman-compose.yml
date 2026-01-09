@@ -1,0 +1,204 @@
+services:
+  jellyfin:
+    image: ghcr.io/jellyfin/jellyfin
+    container_name: jellyfin
+    # user: 1000:1000
+    ports:
+      - 8096:8096/tcp
+      - 7359:7359/udp
+    volumes:
+      - ./jellyfin/config:/config
+      - ./jellyfin/cache:/cache
+      # - ./jellyfin-log:/log
+      - ${DATA_LOCATION}:/data
+    restart: 'unless-stopped'
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TIMEZONE}
+      - /dev/dri:/dev/dri
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  
+  gluetun:
+    image: ghcr.io/qdm12/gluetun
+    container_name: gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun
+    ports: # Expose qBittorrent's web UI and torrent ports through VPN
+      # - 8700:8096   # Jellyfin
+      - 8701:8701   # qBittorrent Web UI
+      - 6881:6881   # torrent port
+      - 6881:6881/udp
+      - 7878:7878   # Radarr
+      - 8989:8989   # Sonarr
+      - 8686:8686   # Lidarr
+      - 6767:6767   # Bazarr
+      - 9696:9696   # Prowlarr
+      - 8191:8191   # FlareSolverr
+      # - 5055:5055   # Jellyseerr
+    volumes:
+      - ./gluetun:/gluetun
+      # - ./gluetun/us-den.conf:/gluetun/wireguard/wg0.conf
+    environment:
+      - VPN_TYPE=openvpn
+      - VPN_SERVICE_PROVIDER=nordvpn
+      - OPENVPN_USER=${NORDVPN_SERVICE_USER}
+      - OPENVPN_PASSWORD=${NORDVPN_SERVICE_PASS}
+      # - VPN_PORT_FORWARDING=on
+      - SERVER_COUNTRIES=Bulgaria,Germany,Poland,Netherlands
+      - SERVER_REGIONS=Europe
+      - SERVER_CATEGORIES=P2P
+      - BLOCK_MALICIOUS=off
+      - BLOCK_SURVEILLANCE=off
+      - BLOCK_ADS=off
+      - TZ=${TIMEZONE}
+  
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent
+    container_name: qbittorrent
+    # user: 1000:1000
+    network_mode: "service:gluetun"  # Routes all traffic through Gluetun
+    depends_on:
+      - gluetun
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TIMEZONE}
+      - WEBUI_PORT=8701
+      - WEBUI_ADDRESS=0.0.0.0
+      - WEBUI_EXTERNAL_ACCESS=true
+    volumes:
+      - ./qbittorrent:/config
+      - ${DATA_LOCATION}:/data
+    restart: unless-stopped
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    network_mode: "service:gluetun"  # Routes all traffic through Gluetun
+    environment:
+      # - PUID=1000
+      # - PGID=1000
+      - LOG_LEVEL=debug
+      - TZ=${TIMEZONE}
+    depends_on:
+      - gluetun
+    # ports:
+    #   - 8191:8191
+    restart: unless-stopped
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr
+    container_name: prowlarr
+    restart: unless-stopped
+    network_mode: "service:gluetun"  # Routes all traffic through Gluetun
+    depends_on:
+      - gluetun
+    # ports:
+    #   - 9696:9696
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TIMEZONE}
+    volumes:
+      - ./prowlarr:/config
+
+  radarr:
+    image: lscr.io/linuxserver/radarr
+    container_name: radarr
+    restart: unless-stopped
+    # user: 1000:1000
+    network_mode: "service:gluetun"  # Routes all traffic through Gluetun
+    depends_on:
+      - gluetun
+    # ports:
+    #   - 7878:7878
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TIMEZONE}
+      - DATA_LOCATION=${DATA_LOCATION}
+    volumes:
+      - ./radarr:/config
+      - ${DATA_LOCATION}:/data
+  
+  sonarr:
+    image: lscr.io/linuxserver/sonarr
+    container_name: sonarr
+    restart: unless-stopped
+    network_mode: "service:gluetun"  # Routes all traffic through Gluetun
+    depends_on:
+      - gluetun
+    # ports:
+    #   - 8989:8989
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TIMEZONE}
+    volumes:
+      - ./sonarr:/config
+      - ${DATA_LOCATION}:/data
+  
+  jellyseerr:
+    image: ghcr.io/fallenbagel/jellyseerr:latest
+    container_name: jellyseerr
+    environment:
+      - TZ=${TIMEZONE}   
+      - LOG_LEVEL=info
+    ports:
+      - "5055:5055"
+    volumes:
+      - ./jellyseerr:/app/config
+    restart: unless-stopped
+    depends_on:
+      - gluetun
+      - jellyfin
+      - sonarr
+      - radarr
+
+
+  # lidarr:
+  #   image: lscr.io/linuxserver/lidarr:latest
+  #   container_name: lidarr
+  #   network_mode: "service:gluetun"  # Routes all traffic through Gluetun
+  #   depends_on:
+  #     - gluetun
+  #   # ports:
+  #   #   - 8686:8686
+  #   environment:
+  #     - PUID=1000
+  #     - PGID=1000
+  #     - TZ=${TIMEZONE}
+  #   volumes:
+  #     - ./lidarr:/config
+  #     - ${DATA_LOCATION}:/data
+  #   restart: unless-stopped
+  #
+  # bazarr:
+  #   image: lscr.io/linuxserver/bazarr
+  #   container_name: bazarr
+  #   restart: unless-stopped
+  #   network_mode: "service:gluetun"  # Routes all traffic through Gluetun
+  #   depends_on:
+  #     - gluetun
+  #   # ports:
+  #   #   - 6767:6767
+  #   environment:
+  #     - PUID=1000
+  #     - PGID=1000
+  #     - TZ=${TIMEZONE}
+  #   volumes:
+  #     - ./bazarr:/config
+  #     - ${DATA_LOCATION}:/data
+  #
+
