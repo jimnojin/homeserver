@@ -13,8 +13,8 @@ services:
       - ${DATA_LOCATION}:/data
     restart: 'unless-stopped'
     environment:
-      - PUID=1000
-      - PGID=1000
+      - PUID=${PUID}
+      - PGID=${PGID}
       - TZ=${TIMEZONE}
       - /dev/dri:/dev/dri
       - NVIDIA_VISIBLE_DEVICES=all
@@ -71,8 +71,8 @@ services:
     depends_on:
       - gluetun
     environment:
-      - PUID=1000
-      - PGID=1000
+      - PUID=${PUID}
+      - PGID=${PGID}
       - TZ=${TIMEZONE}
       - WEBUI_PORT=8701
       - WEBUI_ADDRESS=0.0.0.0
@@ -87,8 +87,8 @@ services:
     container_name: flaresolverr
     network_mode: "service:gluetun"  # Routes all traffic through Gluetun
     environment:
-      # - PUID=1000
-      # - PGID=1000
+      # - PUID=${PUID}
+      # - PGID=${PGID}
       - LOG_LEVEL=debug
       - TZ=${TIMEZONE}
     depends_on:
@@ -107,8 +107,8 @@ services:
     # ports:
     #   - 9696:9696
     environment:
-      - PUID=1000
-      - PGID=1000
+      - PUID=${PUID}
+      - PGID=${PGID}
       - TZ=${TIMEZONE}
     volumes:
       - ./prowlarr:/config
@@ -124,8 +124,8 @@ services:
     # ports:
     #   - 7878:7878
     environment:
-      - PUID=1000
-      - PGID=1000
+      - PUID=${PUID}
+      - PGID=${PGID}
       - TZ=${TIMEZONE}
       - DATA_LOCATION=${DATA_LOCATION}
     volumes:
@@ -142,8 +142,8 @@ services:
     # ports:
     #   - 8989:8989
     environment:
-      - PUID=1000
-      - PGID=1000
+      - PUID=${PUID}
+      - PGID=${PGID}
       - TZ=${TIMEZONE}
     volumes:
       - ./sonarr:/config
@@ -176,8 +176,8 @@ services:
   #   # ports:
   #   #   - 8686:8686
   #   environment:
-  #     - PUID=1000
-  #     - PGID=1000
+  #     - PUID=${PUID}
+  #     - PGID=${PGID}
   #     - TZ=${TIMEZONE}
   #   volumes:
   #     - ./lidarr:/config
@@ -194,8 +194,8 @@ services:
   #   # ports:
   #   #   - 6767:6767
   #   environment:
-  #     - PUID=1000
-  #     - PGID=1000
+  #     - PUID=${PUID}
+  #     - PGID=${PGID}
   #     - TZ=${TIMEZONE}
   #   volumes:
   #     - ./bazarr:/config
